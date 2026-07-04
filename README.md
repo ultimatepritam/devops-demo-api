@@ -1,136 +1,63 @@
-# Lesson 07 EC2 Demo API
+# Lesson 08 S3 API Demo
 
-Small Flask API for the EC2 hands-on deployment class.
+Tiny Flask API that runs on EC2 and reads one private object from S3.
 
-This intentionally follows the Lesson 03 demo API style: plain text responses, a local log file, and a `/crash` endpoint for process/debugging discussion.
-
-The app binds to `0.0.0.0` and uses port `5000` by default so it can be tested from outside the EC2 instance after the Security Group allows the app port.
-
-## Endpoints
+For class, publish this app to:
 
 ```text
-GET /
-GET /health
-GET /hello
-GET /version
-GET /crash
+https://github.com/ultimatepritam/devops-demo-api.git
+branch: lesson-08-s3-api
 ```
 
-## Files
+Expected S3 object:
 
 ```text
-app.py                              Flask API used in the EC2 demo
-requirements.txt                    Python dependency list
-start-api.sh                        Starts the app from the project virtual environment
-create-ec2-demo-api-service.sh      Registers and starts a systemd service
-cleanup-ec2-demo-api-service.sh     Removes the systemd service
-ec2-demo-api.service.template       Static service template for explanation
-README.md                           This file
+book-catalog.json
 ```
 
-## Run Locally
+## Environment Variables
+
+```text
+AWS_REGION=ap-south-1
+S3_BUCKET=<private-object-bucket-name>
+S3_KEY=book-catalog.json
+PORT=5000
+```
+
+## Run On EC2
 
 ```bash
+git clone -b lesson-08-s3-api https://github.com/ultimatepritam/devops-demo-api.git
+cd devops-demo-api
+
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+
+export AWS_REGION=ap-south-1
+export S3_BUCKET=<private-object-bucket-name>
+export S3_KEY=book-catalog.json
+export PORT=5000
+
 python app.py
 ```
 
-Test:
+Test from EC2:
 
 ```bash
 curl http://localhost:5000/health
-curl http://localhost:5000/hello
-tail -f logs/service.log
+curl http://localhost:5000/s3-object
 ```
 
-## Run With Start Script
+Test from laptop after Security Group port `5000` is open:
 
 ```bash
-chmod +x start-api.sh
-./start-api.sh
+curl http://<ec2-public-ip>:5000/health
+curl http://<ec2-public-ip>:5000/s3-object
 ```
 
-From another terminal:
+## IAM Teaching Point
 
-```bash
-curl http://localhost:5000/health
-```
+The app should not hardcode AWS access keys.
 
-## Optional Systemd Service
-
-Use this only after students understand the foreground `python app.py` version.
-
-Register and start the service:
-
-```bash
-./create-ec2-demo-api-service.sh
-```
-
-Check status and logs:
-
-```bash
-systemctl status ec2-demo-api --no-pager
-journalctl -u ec2-demo-api -n 50 --no-pager
-curl http://localhost:5000/health
-```
-
-Restart or stop:
-
-```bash
-sudo systemctl restart ec2-demo-api
-sudo systemctl stop ec2-demo-api
-```
-
-Remove the service:
-
-```bash
-./cleanup-ec2-demo-api-service.sh
-```
-
-## EC2 Notes
-
-On EC2, install Python and Git first:
-
-```bash
-sudo apt update
-sudo apt install -y python3-pip python3-venv git
-```
-
-Then clone or copy this app, install requirements, and run:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python app.py
-```
-
-From your laptop or browser, test:
-
-```text
-http://<ec2-public-ip>:5000/health
-```
-
-## Debugging Demo
-
-The app writes request logs to:
-
-```text
-logs/service.log
-```
-
-Use this while teaching:
-
-```bash
-tail -f logs/service.log
-```
-
-The `/crash` endpoint intentionally stops the process:
-
-```bash
-curl http://localhost:5000/crash
-```
-
-Use it only when you want to demonstrate that a process can stop and must be restarted. If running under systemd, the service will restart automatically.
+On EC2, attach an IAM role to the instance. The role should allow only the S3 actions and bucket paths the app needs.

@@ -1,51 +1,66 @@
+import json
 import os
-from datetime import datetime
-from pathlib import Path
 
-from flask import Flask
-
-LOG_FILE = Path("logs/service.log")
-LOG_FILE.parent.mkdir(exist_ok=True)
+import boto3
+from botocore.exceptions import ClientError, NoCredentialsError
+from flask import Flask, jsonify
 
 app = Flask(__name__)
 
+AWS_REGION = os.getenv("AWS_REGION", "ap-south-1")
+S3_BUCKET = os.getenv("S3_BUCKET", "")
+S3_KEY = os.getenv("S3_KEY", "book-catalog.json")
 
-def log(message):
-    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    with LOG_FILE.open("a", encoding="utf-8") as file:
-        file.write(f"{timestamp} {message}\n")
+s3 = boto3.client("s3", region_name=AWS_REGION)
 
 
 @app.get("/")
-def home():
-    log("GET /")
-    return "lesson-07-ec2-demo-api is running\n"
+def index():
+    return jsonify(
+        {
+            "service": "lesson-08-s3-api",
+            "endpoints": ["/health", "/s3-object"],
+            "bucket_configured": bool(S3_BUCKET),
+            "region": AWS_REGION,
+        }
+    )
 
 
 @app.get("/health")
 def health():
-    log("GET /health")
-    return "healthy\n"
+    return jsonify({"status": "ok"})
 
 
-@app.get("/hello")
-def hello():
-    log("GET /hello")
-    return "Hello from EC2\n"
+@app.get("/s3-object")
+def s3_object():
+    if not S3_BUCKET:
+        return jsonify({"error": "Set S3_BUCKET before reading from S3"}), 500
 
+    try:
+        response = s3.get_object(Bucket=S3_BUCKET, Key=S3_KEY)
+        body = response["Body"].read().decode("utf-8")
+    except NoCredentialsError:
+        return jsonify({"error": "No AWS credentials or IAM role available"}), 500
+    except ClientError as error:
+        return (
+            jsonify(
+                {
+                    "error": "S3 read failed",
+                    "code": error.response.get("Error", {}).get("Code"),
+                    "message": error.response.get("Error", {}).get("Message"),
+                }
+            ),
+            500,
+        )
 
-@app.get("/version")
-def version():
-    log("GET /version")
-    return "lesson-07 version 1.0.0\n"
+    try:
+        parsed = json.loads(body)
+    except json.JSONDecodeError:
+        parsed = body
 
-
-@app.get("/crash")
-def crash():
-    log("GET /crash - crashing now")
-    os._exit(1)
+    return jsonify({"bucket": S3_BUCKET, "key": S3_KEY, "content": parsed})
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", "5000"))
-    app.run(host="0.0.0.0", port=port, debug=False, use_reloader=False)
+    port = int(os.getenv("PORT", "5000"))
+    app.run(host="0.0.0.0", port=port, debug=False)
