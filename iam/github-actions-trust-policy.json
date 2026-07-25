@@ -9,13 +9,8 @@
       "Action": "sts:AssumeRoleWithWebIdentity",
       "Condition": {
         "StringEquals": {
-          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
-        },
-        "ForAnyValue:StringEquals": {
-          "token.actions.githubusercontent.com:sub": [
-            "repo:ultimatepritam/devops-demo-api:ref:refs/heads/main",
-            "repo:ultimatepritam/devops-demo-api:ref:refs/heads/lesson-11-cicd-aws"
-          ]
+          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+          "token.actions.githubusercontent.com:sub": "repo:ultimatepritam/devops-demo-api:ref:refs/heads/main"
         }
       }
     }

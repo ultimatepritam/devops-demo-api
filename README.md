@@ -36,5 +36,6 @@ OIDC short-lived AWS credentials
 linux/amd64 image -> ECR -> new ECS task definition -> ECS service
 ```
 
-Pull requests run CI only. Pushes to `main` or `lesson-11-cicd-aws` run CI and
-deployment. The AWS infrastructure must exist before the deployment job runs.
+Pull requests run CI only. Merging a pull request creates a push to `main`,
+which runs CI again and then deploys. A manual workflow dispatch deploys only
+when it runs from `main`. The AWS infrastructure must exist before deployment.

@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - lesson-11-cicd-aws
   pull_request:
     branches:
       - main
@@ -70,7 +69,9 @@ jobs:
 
   deploy:
     name: Build, push, and deploy
-    if: github.event_name != 'pull_request'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: ci
     runs-on: ubuntu-latest
     permissions:
