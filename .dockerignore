@@ -1,8 +1,15 @@
 .git
 .gitignore
+.github/
 .venv
 __pycache__/
 *.py[cod]
 *.log
 .env
+.DS_Store
 README.md
+compose.yaml
+ecs-task-definition.json
+iam/
+scripts/
+tests/
