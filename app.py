@@ -1,27 +1,31 @@
-import json
 import os
 
-import boto3
-from botocore.exceptions import ClientError, NoCredentialsError
+import redis
 from flask import Flask, jsonify
+from redis.exceptions import RedisError
 
 app = Flask(__name__)
 
-AWS_REGION = os.getenv("AWS_REGION", "ap-south-1")
-S3_BUCKET = os.getenv("S3_BUCKET", "")
-S3_KEY = os.getenv("S3_KEY", "book-catalog.json")
+APP_VERSION = os.getenv("APP_VERSION", "dev")
+REDIS_HOST = os.getenv("REDIS_HOST", "localhost")
+REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
 
-s3 = boto3.client("s3", region_name=AWS_REGION)
+redis_client = redis.Redis(
+    host=REDIS_HOST,
+    port=REDIS_PORT,
+    decode_responses=True,
+    socket_connect_timeout=2,
+    socket_timeout=2,
+)
 
 
 @app.get("/")
 def index():
     return jsonify(
         {
-            "service": "lesson-08-s3-api",
-            "endpoints": ["/health", "/s3-object"],
-            "bucket_configured": bool(S3_BUCKET),
-            "region": AWS_REGION,
+            "service": "devops-demo-api",
+            "version": APP_VERSION,
+            "endpoints": ["/health", "/hello", "/version", "/visits"],
         }
     )
 
@@ -31,34 +35,33 @@ def health():
     return jsonify({"status": "ok"})
 
 
-@app.get("/s3-object")
-def s3_object():
-    if not S3_BUCKET:
-        return jsonify({"error": "Set S3_BUCKET before reading from S3"}), 500
+@app.get("/hello")
+def hello():
+    return jsonify({"message": "Hello from the DevOps demo API"})
 
+
+@app.get("/version")
+def version():
+    return jsonify({"version": APP_VERSION})
+
+
+@app.get("/visits")
+def visits():
     try:
-        response = s3.get_object(Bucket=S3_BUCKET, Key=S3_KEY)
-        body = response["Body"].read().decode("utf-8")
-    except NoCredentialsError:
-        return jsonify({"error": "No AWS credentials or IAM role available"}), 500
-    except ClientError as error:
+        count = redis_client.incr("devops-demo-api:visits")
+    except RedisError as error:
+        app.logger.error("Redis request failed: %s", error)
         return (
             jsonify(
                 {
-                    "error": "S3 read failed",
-                    "code": error.response.get("Error", {}).get("Code"),
-                    "message": error.response.get("Error", {}).get("Message"),
+                    "error": "Redis is unavailable",
+                    "dependency": f"{REDIS_HOST}:{REDIS_PORT}",
                 }
             ),
-            500,
+            503,
         )
 
-    try:
-        parsed = json.loads(body)
-    except json.JSONDecodeError:
-        parsed = body
-
-    return jsonify({"bucket": S3_BUCKET, "key": S3_KEY, "content": parsed})
+    return jsonify({"visits": count})
 
 
 if __name__ == "__main__":

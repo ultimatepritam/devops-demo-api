@@ -1,63 +1,40 @@
-# Lesson 08 S3 API Demo
+# Lesson 11 CI/CD Demo API
 
-Tiny Flask API that runs on EC2 and reads one private object from S3.
+This branch extends the Lesson 10 Flask and Redis application with:
 
-For class, publish this app to:
+- Python unit tests
+- a GitHub Actions CI job
+- OIDC authentication from GitHub to AWS
+- an immutable Docker image pushed to Amazon ECR
+- an automated ECS/Fargate service update
 
-```text
-https://github.com/ultimatepritam/devops-demo-api.git
-branch: lesson-08-s3-api
-```
-
-Expected S3 object:
-
-```text
-book-catalog.json
-```
-
-## Environment Variables
-
-```text
-AWS_REGION=ap-south-1
-S3_BUCKET=<private-object-bucket-name>
-S3_KEY=book-catalog.json
-PORT=5000
-```
-
-## Run On EC2
+## Run Locally
 
 ```bash
-git clone -b lesson-08-s3-api https://github.com/ultimatepritam/devops-demo-api.git
-cd devops-demo-api
-
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-
-export AWS_REGION=ap-south-1
-export S3_BUCKET=<private-object-bucket-name>
-export S3_KEY=book-catalog.json
-export PORT=5000
-
-python app.py
-```
-
-Test from EC2:
-
-```bash
+python -m unittest discover -s tests -v
+docker compose up -d --build --wait
 curl http://localhost:5000/health
-curl http://localhost:5000/s3-object
+curl http://localhost:5000/visits
+docker compose down -v
 ```
 
-Test from laptop after Security Group port `5000` is open:
+## Pipeline
 
-```bash
-curl http://<ec2-public-ip>:5000/health
-curl http://<ec2-public-ip>:5000/s3-object
+```text
+push or pull request
+        |
+        v
+unit tests -> Compose integration test
+        |
+        v
+OIDC short-lived AWS credentials
+        |
+        v
+linux/amd64 image -> ECR -> new ECS task definition -> ECS service
 ```
 
-## IAM Teaching Point
-
-The app should not hardcode AWS access keys.
-
-On EC2, attach an IAM role to the instance. The role should allow only the S3 actions and bucket paths the app needs.
+Pull requests run CI only. Pushes to `main` or `lesson-11-cicd-aws` run CI and
+deployment. The AWS infrastructure must exist before the deployment job runs.
