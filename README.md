@@ -1,33 +1,40 @@
-# DevOps Demo API: Lesson 10
+# Lesson 11 CI/CD Demo API
 
-Flask and Redis example for the complete Docker and Compose practical.
+This branch extends the Lesson 10 Flask and Redis application with:
 
-## Run
+- Python unit tests
+- a GitHub Actions CI job
+- OIDC authentication from GitHub to AWS
+- an immutable Docker image pushed to Amazon ECR
+- an automated ECS/Fargate service update
+
+## Run Locally
 
 ```bash
-docker compose up -d --build
-docker compose ps
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python -m unittest discover -s tests -v
+docker compose up -d --build --wait
 curl http://localhost:5000/health
-curl http://localhost:5000/hello
-curl http://localhost:5000/version
 curl http://localhost:5000/visits
-```
-
-Stop while keeping Redis data:
-
-```bash
-docker compose down
-```
-
-Remove containers, network, and Redis data:
-
-```bash
 docker compose down -v
 ```
 
-Use another host port when `5000` is busy:
+## Pipeline
 
-```bash
-API_PORT=5058 docker compose up -d
-curl http://localhost:5058/health
+```text
+push or pull request
+        |
+        v
+unit tests -> Compose integration test
+        |
+        v
+OIDC short-lived AWS credentials
+        |
+        v
+linux/amd64 image -> ECR -> new ECS task definition -> ECS service
 ```
+
+Pull requests run CI only. Pushes to `main` or `lesson-11-cicd-aws` run CI and
+deployment. The AWS infrastructure must exist before the deployment job runs.

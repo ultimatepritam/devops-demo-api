@@ -1,0 +1,23 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": "arn:aws:iam::646580175013:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
+        },
+        "ForAnyValue:StringEquals": {
+          "token.actions.githubusercontent.com:sub": [
+            "repo:ultimatepritam/devops-demo-api:ref:refs/heads/main",
+            "repo:ultimatepritam/devops-demo-api:ref:refs/heads/lesson-11-cicd-aws"
+          ]
+        }
+      }
+    }
+  ]
+}
