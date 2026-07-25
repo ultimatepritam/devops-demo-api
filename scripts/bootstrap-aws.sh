@@ -137,6 +137,20 @@ if [[ "$SG_ID" == "None" ]]; then
     --region "$AWS_REGION")"
 fi
 
+OLD_RULE_IDS="$(aws ec2 describe-security-group-rules \
+  --filters "Name=group-id,Values=$SG_ID" \
+  --query "SecurityGroupRules[?IsEgress==\`false\` && FromPort==\`5000\` && ToPort==\`5000\` && CidrIpv4!=\`$CLASSROOM_CIDR\`].SecurityGroupRuleId" \
+  --output text \
+  --region "$AWS_REGION")"
+
+if [[ -n "$OLD_RULE_IDS" && "$OLD_RULE_IDS" != "None" ]]; then
+  read -r -a old_rule_ids <<< "$OLD_RULE_IDS"
+  aws ec2 revoke-security-group-ingress \
+    --group-id "$SG_ID" \
+    --security-group-rule-ids "${old_rule_ids[@]}" \
+    --region "$AWS_REGION"
+fi
+
 if ! aws ec2 describe-security-groups \
   --group-ids "$SG_ID" \
   --query 'SecurityGroups[0].IpPermissions[?FromPort==`5000`].IpRanges[].CidrIp' \
